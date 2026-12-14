@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fatties · when are we free?</title>
+<meta name="description" content="Shared availability calendar for the fatties.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍩</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ece6fb;
+  --paper:#faf7ff;
+  --ink:#2b1a45;
+  --muted:#7a6a96;
+  --line:#d9cff2;
+  --grape:#6d4bd8;
+  --free:#2fbf8f;
+  --maybe:#f2a93b;
+  --busy:#e5566d;
+  --away:#a79bbd;
+  --radius:16px;
+  --display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;
+  --body:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--body);color:var(--ink);background:var(--bg);
+  min-height:100vh;line-height:1.45;
+}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--grape);outline-offset:2px}
+
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+
+/* header */
+header{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(44px,8vw,84px);letter-spacing:-.03em;line-height:.9}
+h1 small{display:block;font-family:var(--body);font-weight:500;font-size:clamp(15px,2vw,18px);letter-spacing:0;color:var(--muted);margin-top:12px;line-height:1.4;max-width:46ch}
+.crew{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--paper);border:1.5px solid var(--line);border-radius:999px;padding:5px 12px 5px 6px;font-size:13px;font-weight:600}
+.dot{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:11px;font-weight:700;flex:none}
+.pill span.when{font-weight:500;color:var(--muted)}
+
+.sync{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;background:var(--paper);border:1.5px solid var(--line)}
+.sync i{width:9px;height:9px;border-radius:50%;background:var(--away)}
+.sync.ok i{background:var(--free)}
+.sync.local i{background:var(--maybe)}
+.sync.err i{background:var(--busy)}
+
+/* layout */
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px;align-items:start}
+.side{display:grid;gap:22px;position:sticky;top:16px}
+@media (max-width:920px){
+  .layout{grid-template-columns:1fr}
+  .side{position:static}
+}
+.panel{background:var(--paper);border:1.5px solid var(--line);border-radius:22px;padding:20px}
+.panel h2{font-family:var(--display);font-weight:700;font-size:22px;letter-spacing:-.01em;margin-bottom:4px}
+.panel .sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+
+/* calendar */
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px}
+.cal-head h2{font-size:28px;margin:0}
+.nav{display:flex;gap:6px}
+.nav button{width:38px;height:38px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:18px;font-weight:700}
+.nav button:disabled{opacity:.35;cursor:default}
+.nav button:not(:disabled):hover{border-color:var(--grape)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dow{font-size:12px;font-weight:700;color:var(--muted);text-align:center;padding-bottom:4px}
+.day{
+  position:relative;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:14px;
+  padding:7px 7px 6px;min-height:78px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;
+}
+.day:hover{border-color:var(--grape)}
+.day[aria-pressed="true"]{border-color:var(--grape);box-shadow:0 0 0 3px rgba(109,75,216,.25)}
+.day .num{font-family:var(--display);font-weight:700;font-size:16px;line-height:1}
+.day.today .num{background:var(--ink);color:#fff;border-radius:999px;padding:3px 7px;margin:-3px 0 0 -3px;align-self:flex-start}
+.day .bars{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;height:9px}
+.day .bars b{border-radius:3px;background:#e7e0f5}
+.day .foot{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
+.day.all .foot{color:var(--free)}
+.day.empty{background:transparent;border-style:dashed;opacity:.55}
+.day.blank{visibility:hidden}
+@media (max-width:520px){
+  .grid{gap:4px}
+  .day{min-height:64px;padding:5px;border-radius:11px}
+  .day .num{font-size:14px}
+  .day .foot{font-size:10px}
+}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .ramp{display:inline-grid;grid-template-columns:repeat(4,12px);gap:2px}
+.legend .ramp b{height:9px;border-radius:2px}
+
+/* day detail */
+.slot{padding:12px 0;border-top:1.5px solid var(--line)}
+.slot:first-of-type{border-top:0;padding-top:2px}
+.slot-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.slot-top strong{font-family:var(--display);font-size:16px}
+.slot-top em{font-style:normal;font-size:12px;color:var(--muted)}
+.slot-top .count{font-size:13px;font-weight:700;color:var(--free)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px 4px 4px;font-size:13px;font-weight:600;border:1.5px solid transparent}
+.chip .dot{width:20px;height:20px;font-size:10px}
+.chip.free{background:#e3f7ef;border-color:#b6e8d4}
+.chip.maybe{background:#fff3df;border-color:#f6d49c;border-style:dashed}
+.chip.busy{background:#fde8eb;border-color:#f5c0c8;color:#9b3347}
+.chip.busy .nm{text-decoration:line-through}
+.chip.away{background:#eeeaf5;color:var(--away);border-color:#e2dcee}
+.chip .tag{font-weight:500;font-size:11.5px;opacity:.9;overflow-wrap:anywhere}
+.chip{max-width:100%}
+.chip .x{border:0;background:rgba(0,0,0,.08);width:18px;height:18px;border-radius:50%;font-size:12px;line-height:1;padding:0;display:grid;place-items:center}
+.chip .x:hover{background:rgba(0,0,0,.18)}
+.dayline{font-size:14px;color:var(--muted);margin:-4px 0 12px}
+.dayline b{color:var(--free)}
+
+/* form */
+.field{display:grid;gap:6px;margin-bottom:12px}
+.field label,.field .lab{font-size:13px;font-weight:700}
+.field .hint{font-weight:500;color:var(--muted)}
+select,input[type=date],input[type=text]{width:100%;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
+select:focus,input[type=date]:focus,input[type=text]:focus{border-color:var(--grape)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toggles{display:flex;flex-wrap:wrap;gap:6px}
+.toggle{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}
+.toggle[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.go{width:100%;border:0;background:var(--grape);color:#fff;font-family:var(--display);font-weight:700;font-size:17px;border-radius:14px;padding:13px;margin-top:4px}
+.go:hover{background:#5a3bc0}
+
+/* add button + dialog */
+.cta{border:0;background:var(--grape);color:#fff;font-family:var(--display);font-weight:700;font-size:18px;border-radius:16px;padding:14px 22px;box-shadow:0 6px 18px rgba(109,75,216,.35)}
+.cta:hover{background:#5a3bc0}
+.cta.small{font-size:15px;padding:11px 16px;width:100%;margin-top:6px;box-shadow:none}
+.bar{display:none}
+dialog{border:0;border-radius:22px;padding:0;background:var(--paper);color:var(--ink);width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-shadow:0 24px 70px rgba(43,26,69,.4);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:rgba(43,26,69,.5)}
+.dlg{padding:20px 20px 24px;overflow:auto}
+.dlg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:4px}
+.dlg-head h2{font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.01em}
+.close{border:0;background:#fff;border:1.5px solid var(--line);width:38px;height:38px;border-radius:50%;font-size:20px;line-height:1;flex:none}
+@media (max-width:920px){
+  .bar{display:block;position:fixed;left:0;right:0;bottom:0;padding:26px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(236,230,251,0),var(--bg) 42%);z-index:5;pointer-events:none}
+  .bar .cta{width:100%;pointer-events:auto}
+  .wrap{padding-bottom:110px}
+  .toast{bottom:96px}
+}
+@media (max-width:600px){
+  dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;max-height:92dvh}
+}
+
+/* best days */
+.best{list-style:none;padding:0;display:grid;gap:8px}
+.best button{width:100%;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.best button:hover{border-color:var(--grape)}
+.best .d{font-family:var(--display);font-weight:700}
+.best .w{font-size:13px;color:var(--muted);text-align:right}
+.best .w b{color:var(--free)}
+.none{color:var(--muted);font-size:14px}
+
+.setup{margin-bottom:20px;background:#fff6e3;border:1.5px solid #f1d49a;border-radius:16px;padding:14px 16px;font-size:14px}
+.setup summary{cursor:pointer;font-weight:700}
+.setup ol{margin:10px 0 0 20px;display:grid;gap:6px}
+.setup code{background:rgba(0,0,0,.07);padding:1px 6px;border-radius:6px;font-size:12.5px;word-break:break-all}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>fatties
+      <small>Six of us, two countries' worth of flights, one group chat that can't agree on a date. Add when you're busy, tap a day to see who's free.</small>
+    </h1>
+    <div style="display:grid;gap:12px;justify-items:end">
+      <div class="sync" id="sync"><i></i><span>Connecting…</span></div>
+      <button type="button" class="cta" data-open-add>＋ Add my busy times</button>
+    </div>
+  </header>
+
+  <details class="setup" id="setup" hidden>
+    <summary>Not shared yet — changes only save on this device. Set it up in 2 minutes.</summary>
+    <ol>
+      <li>Go to <b>console.firebase.google.com</b>, create a project (turn off Analytics), then open <b>Build → Realtime Database → Create database</b>.</li>
+      <li>On the <b>Rules</b> tab, paste <code>{"rules":{".read":true,".write":true}}</code> and publish.</li>
+      <li>Copy the database address (looks like <code>https://your-project-default-rtdb.firebaseio.com</code>) into <code>FIREBASE_URL</code> near the top of the script in <b>index.html</b>, then re-upload the file.</li>
+    </ol>
+  </details>
+
+  <div class="crew" id="crew" style="margin-bottom:22px"></div>
+
+  <div class="layout">
+    <main class="panel" aria-label="Calendar">
+      <div class="cal-head">
+        <h2 id="monthTitle"></h2>
+        <div class="nav">
+          <button id="prev" aria-label="Previous month">‹</button>
+          <button id="next" aria-label="Next month">›</button>
+        </div>
+      </div>
+      <div class="grid" id="dows"></div>
+      <div class="grid" id="days" style="margin-top:6px"></div>
+      <div class="legend">
+        <span><span class="ramp"><b style="background:#e7e0f5"></b><b style="background:hsl(40 75% 52%)"></b><b style="background:hsl(90 65% 45%)"></b><b style="background:hsl(140 62% 40%)"></b></span> Each bar is a part of the day (morning to night). Greener means more of us are free.</span>
+        <span>The number is how many of us are free all day.</span>
+      </div>
+    </main>
+
+    <aside class="side">
+      <section class="panel" id="detail" aria-live="polite"></section>
+
+      <section class="panel">
+        <h2>Best days to meet</h2>
+        <p class="sub">Days where the most of us line up.</p>
+        <ul class="best" id="best"></ul>
+      </section>
+    </aside>
+  </div>
+</div>
+<dialog id="addDlg" aria-labelledby="dlgTitle">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h2 id="dlgTitle">Add your busy times</h2>
+      <button type="button" class="close" id="dlgClose" aria-label="Close">×</button>
+    </div>
+    <p class="sub" style="margin-bottom:14px">Pick who you are, the date and the parts of the day.</p>
+    <form id="form" novalidate>
+          <div class="field">
+            <label for="who">Who are you?</label>
+            <select id="who"></select>
+          </div>
+          <div class="two">
+            <div class="field">
+              <label for="from">Date</label>
+              <input type="date" id="from" min="2026-12-01" max="2027-01-31">
+            </div>
+            <div class="field">
+              <label for="to">Until <span class="hint">(optional)</span></label>
+              <input type="date" id="to" min="2026-12-01" max="2027-01-31">
+            </div>
+          </div>
+          <div class="field">
+            <span class="lab">When</span>
+            <div class="toggles" id="slotToggles"></div>
+          </div>
+          <div class="field">
+            <label for="status">What's happening?</label>
+            <select id="status">
+              <option value="busy">Busy</option>
+              <option value="maybe">Maybe busy, not sure yet</option>
+              <option value="away">Away, not in town</option>
+              <option value="free">Actually free (clears these times)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="reason">Why? <span class="hint">(optional)</span></label>
+            <input type="text" id="reason" maxlength="60" placeholder="e.g. mom's birthday, family dinner, flight" autocomplete="off">
+          </div>
+          <button class="go" type="submit">Save to calendar</button>
+        </form>
+  </div>
+</dialog>
+
+<div class="bar"><button type="button" class="cta" data-open-add>＋ Add my busy times</button></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ============================================================
+   SETUP: paste your Firebase Realtime Database address here so
+   all six of you see the same calendar. Leave it empty and the
+   site still works, but only on one device.
+   Example: "https://fatties-default-rtdb.firebaseio.com"
+   ============================================================ */
+const FIREBASE_URL = "https://fatties-fee75-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+/* ---------- the crew ---------- */
+const PEOPLE = [
+  { id:'tanvi',    name:'Tanvi',    color:'#ff5d8f', arrive:'2026-12-12' },
+  { id:'aanya',    name:'Aanya',    color:'#b14cf0', arrive:'2026-12-14' },
+  { id:'shreya',   name:'Shreya',   color:'#6d4bd8', arrive:'2026-12-15' },
+  { id:'ria',      name:'Ria',      color:'#f08a00', arrive:'2026-12-20' },
+  { id:'anoushka', name:'Anoushka', color:'#2f7df6', arrive:'2026-12-20' },
+  { id:'shaurya',  name:'Shaurya',  color:'#12a89a', arrive:'2026-12-24' }
+];
+const SLOTS = [
+  { id:'morning',   label:'Morning',   time:'before noon' },
+  { id:'afternoon', label:'Afternoon', time:'12 to 5' },
+  { id:'evening',   label:'Evening',   time:'5 to 9' },
+  { id:'night',     label:'Night',     time:'after 9' }
+];
+const MONTHS = [
+  { y:2026, m:11, label:'December 2026' },
+  { y:2027, m:0,  label:'January 2027' }
+];
+const RANGE_MIN = '2026-12-01', RANGE_MAX = '2027-01-31';
+
+/* ---------- starter times (loaded once into an empty calendar) ---------- */
+function starterChanges(){
+  const c = {};
+  const put = (p,d,slots,v) => slots.forEach(s => c[`${p}_${d}_${s}`] = v);
+  const all = SLOTS.map(s=>s.id);
+  // Tanvi
+  put('tanvi','2026-12-26',all,'busy');
+  put('tanvi','2026-12-27',all,'busy');
+  put('tanvi','2026-12-28',['morning','afternoon'],'maybe');
+  put('tanvi','2026-12-30',['night'],'busy');
+  put('tanvi','2026-12-31',all,'busy');
+  put('tanvi','2027-01-09',['evening','night'],{ s:'away', r:'flying back to London' });   // flying back to London
+  rangeDates('2027-01-10', RANGE_MAX).forEach(d => put('tanvi',d,all,'away'));
+  return c;
+}
+
+/* ---------- date helpers ---------- */
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+function rangeDates(a,b){
+  const out = []; const d = parse(a), end = parse(b);
+  while(d <= end && out.length < 100){ out.push(iso(d)); d.setDate(d.getDate()+1); }
+  return out;
+}
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const niceDate = s => { const d = parse(s); return `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
+
+/* ---------- storage (shared via Firebase, or local fallback) ---------- */
+const DB = FIREBASE_URL.replace(/\/+$/,'');
+const LS_KEY = 'fatties-calendar-v1';
+let memoryFallback = { slots:{}, seeded:false };
+
+const store = {
+  remote: !!DB,
+  async load(){
+    if(this.remote){
+      const r = await fetch(`${DB}/.json`, {cache:'no-store'});
+      if(!r.ok) throw new Error('load failed');
+      const o = (await r.json()) || {};
+      return { slots:o.slots || {}, seeded:!!o.seeded };
+    }
+    try{
+      const raw = localStorage.getItem(LS_KEY);
+      return raw ? JSON.parse(raw) : { slots:{}, seeded:false };
+    }catch(e){ return memoryFallback; }
+  },
+  async patch(changes){
+    if(this.remote){
+      const r = await fetch(`${DB}/slots.json`, {
+        method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(changes)
+      });
+      if(!r.ok) throw new Error('save failed');
+      return;
+    }
+    const cur = await this.load();
+    for(const [k,v] of Object.entries(changes)){ if(v===null) delete cur.slots[k]; else cur.slots[k]=v; }
+    this.saveLocal(cur);
+  },
+  async markSeeded(){
+    if(this.remote){
+      await fetch(`${DB}/seeded.json`, {method:'PUT', headers:{'Content-Type':'application/json'}, body:'true'});
+      return;
+    }
+    const cur = await this.load(); cur.seeded = true; this.saveLocal(cur);
+  },
+  saveLocal(obj){
+    memoryFallback = obj;
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(obj)); }catch(e){}
+  }
+};
+
+/* ---------- state ---------- */
+let slots = {};          // key "person_date_slot" -> "busy" | "maybe" | "away"
+let pending = 0;
+let selected = null;
+let monthIdx = 0;
+let chosenSlots = new Set();
+
+const todayIso = iso(new Date());
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// a saved value is either "busy" / "maybe" / "away", or { s:status, r:reason }
+function entry(p, date, slot){
+  const v = slots[`${p.id}_${date}_${slot}`];
+  if(!v) return null;
+  const e = typeof v === 'string' ? { s:v, r:'' } : { s:v.s, r:v.r || '' };
+  if(!['busy','maybe','away'].includes(e.s)) e.s = 'busy';
+  return e;
+}
+function statusOf(p, date, slot){
+  if(date < p.arrive) return 'away';
+  const e = entry(p, date, slot);
+  return e ? e.s : 'free';
+}
+function reasonOf(p, date, slot){
+  if(date < p.arrive) return '';
+  const e = entry(p, date, slot);
+  return e ? e.r : '';
+}
+function slotInfo(date, slot){
+  const r = { free:[], maybe:[], busy:[], away:[] };
+  PEOPLE.forEach(p => r[statusOf(p,date,slot)].push(p));
+  return r;
+}
+function dayInfo(date){
+  const per = SLOTS.map(s => slotInfo(date,s.id));
+  const allDayFree = PEOPLE.filter(p => SLOTS.every(s => statusOf(p,date,s.id)==='free')).length;
+  const nobodyHome = PEOPLE.every(p => date < p.arrive);
+  return { per, allDayFree, nobodyHome };
+}
+
+/* ---------- rendering ---------- */
+const $ = id => document.getElementById(id);
+const initial = p => p.name[0];
+const dotHtml = p => `<span class="dot" style="background:${p.color}">${initial(p)}</span>`;
+
+function renderCrew(){
+  $('crew').innerHTML = PEOPLE.map(p => {
+    const d = parse(p.arrive);
+    return `<span class="pill">${dotHtml(p)}${p.name}<span class="when">back ${d.getDate()} ${MON[d.getMonth()]}</span></span>`;
+  }).join('');
+}
+
+function heat(info){
+  const total = PEOPLE.length;
+  const frac = (info.free.length + info.maybe.length*0.5) / total;
+  if(frac === 0) return '#e7e0f5';
+  const hue = Math.round(30 + frac*110);
+  const light = 52 - Math.round(frac*12);
+  return `hsl(${hue} 68% ${light}%)`;
+}
+
+function renderCalendar(){
+  const mo = MONTHS[monthIdx];
+  $('monthTitle').textContent = mo.label;
+  $('prev').disabled = monthIdx === 0;
+  $('next').disabled = monthIdx === MONTHS.length-1;
+
+  const first = new Date(mo.y, mo.m, 1);
+  const lead = (first.getDay()+6) % 7;           // Monday first
+  const count = new Date(mo.y, mo.m+1, 0).getDate();
+  let html = '';
+  for(let i=0;i<lead;i++) html += `<div class="day blank"></div>`;
+  for(let n=1;n<=count;n++){
+    const date = `${mo.y}-${pad(mo.m+1)}-${pad(n)}`;
+    const info = dayInfo(date);
+    const bars = info.per.map(si => `<b style="background:${heat(si)}"></b>`).join('');
+    const cls = ['day'];
+    if(date === todayIso) cls.push('today');
+    if(info.nobodyHome) cls.push('empty');
+    if(info.allDayFree === PEOPLE.length) cls.push('all');
+    const foot = info.nobodyHome ? 'no one home' : `${info.allDayFree}/${PEOPLE.length} free`;
+    html += `<button type="button" class="${cls.join(' ')}" data-date="${date}" aria-pressed="${date===selected}" aria-label="${niceDate(date)}, ${foot}">
+      <span class="num">${n}</span><span class="bars">${bars}</span><span class="foot">${foot}</span></button>`;
+  }
+  $('days').innerHTML = html;
+}
+
+function renderDetail(){
+  const box = $('detail');
+  if(!selected){ box.innerHTML = '<h2>Pick a day</h2><p class="sub">Tap any date to see who is free.</p>'; return; }
+  const info = dayInfo(selected);
+  let best = 0; info.per.forEach(si => best = Math.max(best, si.free.length));
+  const everyone = SLOTS.filter((s,i) => info.per[i].free.length === PEOPLE.length).map(s => s.label.toLowerCase());
+  let line;
+  if(info.nobodyHome) line = 'Nobody is back in town yet.';
+  else if(everyone.length) line = `Everyone is free: <b>${everyone.join(', ')}</b>.`;
+  else line = `Best slot has <b>${best} of ${PEOPLE.length}</b> free.`;
+
+  const rows = SLOTS.map((s,i) => {
+    const si = info.per[i];
+    const chips = [];
+    si.free.forEach(p => chips.push(`<span class="chip free">${dotHtml(p)}${p.name}</span>`));
+    const why = p => esc(reasonOf(p, selected, s.id));
+    si.maybe.forEach(p => chips.push(`<span class="chip maybe">${dotHtml(p)}<span class="nm">${p.name}</span><span class="tag">maybe busy${why(p) ? ': ' + why(p) : ''}</span>${xBtn(p,s.id)}</span>`));
+    si.busy.forEach(p => chips.push(`<span class="chip busy">${dotHtml(p)}<span class="nm">${p.name}</span>${why(p) ? `<span class="tag">${why(p)}</span>` : ''}${xBtn(p,s.id)}</span>`));
+    si.away.forEach(p => chips.push(`<span class="chip away">${dotHtml(p)}${p.name}<span class="tag">${selected < p.arrive ? 'not back yet' : (why(p) || 'away')}</span>${selected < p.arrive ? '' : xBtn(p,s.id)}</span>`));
+    return `<div class="slot">
+      <div class="slot-top"><span><strong>${s.label}</strong> <em>${s.time}</em></span><span class="count">${si.free.length} free</span></div>
+      <div class="chips">${chips.join('')}</div></div>`;
+  }).join('');
+  box.innerHTML = `<h2>${niceDate(selected)}</h2><p class="dayline">${line}</p>${rows}<button type="button" class="cta small" data-open-add>＋ Add my busy time on this day</button>`;
+}
+function xBtn(p, slotId){
+  return slots[`${p.id}_${selected}_${slotId}`] ? `<button type="button" class="x" data-clear="${p.id}|${slotId}" aria-label="Mark ${p.name} free" title="Mark ${p.name} free">×</button>` : '';
+}
+
+function renderBest(){
+  const dates = MONTHS.flatMap(mo => {
+    const n = new Date(mo.y, mo.m+1, 0).getDate();
+    return Array.from({length:n}, (_,i) => `${mo.y}-${pad(mo.m+1)}-${pad(i+1)}`);
+  }).filter(d => d >= todayIso && d >= '2026-12-12');
+  const scored = dates.map(date => {
+    const info = dayInfo(date);
+    const everyone = SLOTS.filter((s,i)=> info.per[i].free.length === PEOPLE.length);
+    let bestI = 0;
+    info.per.forEach((si,i)=>{ if(si.free.length > info.per[bestI].free.length) bestI = i; });
+    return { date, everyone, bestI, bestN: info.per[bestI].free.length };
+  }).filter(x => x.bestN > 0);
+  scored.sort((a,b) => b.everyone.length - a.everyone.length || b.bestN - a.bestN || (a.date < b.date ? -1 : 1));
+  const top = scored.slice(0,6);
+  if(!top.length){ $('best').innerHTML = '<li class="none">Nothing yet. Add busy times and the best days will show up here.</li>'; return; }
+  $('best').innerHTML = top.map(x => {
+    const w = x.everyone.length
+      ? `<b>Everyone free</b><br>${x.everyone.map(s=>s.label.toLowerCase()).join(', ')}`
+      : `${x.bestN}/${PEOPLE.length} free<br>${SLOTS[x.bestI].label.toLowerCase()}`;
+    return `<li><button type="button" data-date="${x.date}"><span class="d">${niceDate(x.date)}</span><span class="w">${w}</span></button></li>`;
+  }).join('');
+}
+
+function renderAll(){ renderCalendar(); renderDetail(); renderBest(); }
+
+/* ---------- form ---------- */
+function buildForm(){
+  $('who').innerHTML = '<option value="">Choose your name</option>' + PEOPLE.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  try{ const me = localStorage.getItem('fatties-me'); if(me) $('who').value = me; }catch(e){}
+  $('slotToggles').innerHTML =
+    `<button type="button" class="toggle" data-slot="all" aria-pressed="false">Whole day</button>` +
+    SLOTS.map(s => `<button type="button" class="toggle" data-slot="${s.id}" aria-pressed="false">${s.label}</button>`).join('');
+}
+function syncToggles(){
+  document.querySelectorAll('#slotToggles .toggle').forEach(b => {
+    const id = b.dataset.slot;
+    const on = id === 'all' ? chosenSlots.size === SLOTS.length : chosenSlots.has(id);
+    b.setAttribute('aria-pressed', on);
+  });
+}
+
+/* ---------- saving ---------- */
+function setSync(kind){
+  const el = $('sync');
+  el.className = 'sync ' + kind;
+  el.querySelector('span').textContent =
+    kind==='ok' ? 'Live and shared' : kind==='local' ? 'Only on this device' : 'Offline, will retry';
+  $('setup').hidden = kind !== 'local';
+}
+let toastTimer;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+async function applyChanges(changes){
+  for(const [k,v] of Object.entries(changes)){ if(v===null) delete slots[k]; else slots[k]=v; }
+  renderAll();
+  pending++;
+  try{
+    await store.patch(changes);
+    setSync(store.remote ? 'ok' : 'local');
+  }catch(e){
+    setSync('err');
+    toast("Couldn't save to the shared calendar. Check your connection.");
+  }finally{ pending--; }
+}
+
+/* ---------- events ---------- */
+function select(date){
+  selected = date;
+  const idx = MONTHS.findIndex(m => date.startsWith(`${m.y}-${pad(m.m+1)}`));
+  if(idx >= 0) monthIdx = idx;
+  $('from').value = date;
+  renderAll();
+}
+
+function openAdd(){
+  if(selected) $('from').value = selected;
+  $('to').value = '';
+  const dlg = $('addDlg');
+  if(!dlg.open) dlg.showModal();
+}
+$('dlgClose').addEventListener('click', () => $('addDlg').close());
+$('addDlg').addEventListener('click', e => { if(e.target === $('addDlg')) $('addDlg').close(); });
+
+document.addEventListener('click', e => {
+  if(e.target.closest('[data-open-add]')){ openAdd(); return; }
+  const dayBtn = e.target.closest('[data-date]');
+  if(dayBtn){ select(dayBtn.dataset.date); return; }
+  const clr = e.target.closest('[data-clear]');
+  if(clr){
+    const [pid, slotId] = clr.dataset.clear.split('|');
+    const p = PEOPLE.find(x => x.id === pid);
+    applyChanges({ [`${pid}_${selected}_${slotId}`]: null }).then(()=>toast(`${p.name} is free again`));
+    return;
+  }
+  const tg = e.target.closest('#slotToggles .toggle');
+  if(tg){
+    const id = tg.dataset.slot;
+    if(id === 'all'){
+      if(chosenSlots.size === SLOTS.length) chosenSlots.clear(); else SLOTS.forEach(s => chosenSlots.add(s.id));
+    }else{
+      chosenSlots.has(id) ? chosenSlots.delete(id) : chosenSlots.add(id);
+    }
+    syncToggles();
+  }
+});
+$('prev').addEventListener('click', () => { if(monthIdx>0){ monthIdx--; renderCalendar(); } });
+$('next').addEventListener('click', () => { if(monthIdx<MONTHS.length-1){ monthIdx++; renderCalendar(); } });
+$('who').addEventListener('change', e => { try{ localStorage.setItem('fatties-me', e.target.value); }catch(err){} });
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const who = $('who').value, from = $('from').value, to = $('to').value || from, status = $('status').value;
+  if(!who){ toast('Choose your name first'); return; }
+  if(!from){ toast('Pick a date'); return; }
+  if(to < from){ toast('"Until" is before the start date'); return; }
+  if(!chosenSlots.size){ toast('Choose at least one part of the day'); return; }
+  const dates = rangeDates(from, to).filter(d => d >= RANGE_MIN && d <= RANGE_MAX);
+  const changes = {};
+  const reason = $('reason').value.trim().slice(0,60);
+  const val = status === 'free' ? null : (reason ? { s:status, r:reason } : status);
+  dates.forEach(d => chosenSlots.forEach(s => { changes[`${who}_${d}_${s}`] = val; }));
+  const name = PEOPLE.find(p=>p.id===who).name;
+  $('addDlg').close();
+  chosenSlots.clear(); syncToggles(); $('reason').value = '';
+  applyChanges(changes).then(() => toast(status==='free' ? `Cleared times for ${name}` : `Saved for ${name}`));
+  select(from);
+});
+
+/* ---------- sync loop ---------- */
+async function refresh(){
+  if(pending) return;
+  try{
+    const data = await store.load();
+    if(JSON.stringify(data.slots) !== JSON.stringify(slots)){ slots = data.slots; renderAll(); }
+    setSync(store.remote ? 'ok' : 'local');
+  }catch(e){ setSync('err'); }
+}
+
+async function start(){
+  renderCrew(); buildForm(); syncToggles();
+  selected = (todayIso >= '2026-12-12' && todayIso <= RANGE_MAX) ? todayIso : '2026-12-26';
+  $('from').value = selected;
+  const idx = MONTHS.findIndex(m => selected.startsWith(`${m.y}-${pad(m.m+1)}`));
+  monthIdx = idx >= 0 ? idx : 0;
+  renderAll();
+  try{
+    const data = await store.load();
+    slots = data.slots;
+    if(!data.seeded){
+      const starter = starterChanges();
+      Object.assign(slots, starter);
+      await store.patch(starter);
+      await store.markSeeded();
+    }
+    setSync(store.remote ? 'ok' : 'local');
+    renderAll();
+  }catch(e){ setSync('err'); }
+  setInterval(() => { if(!document.hidden) refresh(); }, 8000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) refresh(); });
+}
+start();
+</script>
+</body>
+</html>
